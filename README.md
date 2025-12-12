@@ -10,7 +10,11 @@ Users can:
 - Browse and manage personal and public decks
 - Sign up, log in, and reset passwords
 
-![App Demo](./client/public/demo.gif)
+## Live Demo
+
+https://c52b.hyf.dev/
+
+[![App Demo](./client/public/demo.gif)](https://c52b.hyf.dev/)
 
 ## File structure
 
