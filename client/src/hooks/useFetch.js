@@ -1,35 +1,8 @@
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
-/**
- * Our useFetch hook should be used for all communication with the server.
- *
- * route - This is the route you want to access on the server. It should NOT include the /api part, so should be /user or /user/{id}
- * onReceived - a function that will be called with the response of the server. Will only be called if everything went well!
- *
- * Our hook will give you an object with the properties:
- *
- * isLoading - true if the fetch is still in progress
- * error - will contain an Error object if something went wrong
- * performFetch - this function will trigger the fetching. It is up to the user of the hook to determine when to do this!
- * cancelFetch - this function will cancel the fetch, call it when your component is unmounted
- */
 const useFetch = (route, onReceived) => {
-  /**
-   * We use the AbortController which is supported by all modern browsers to handle cancellations
-   * For more info: https://developer.mozilla.org/en-US/docs/Web/API/AbortController
-   */
-  const controller = new AbortController();
-  const signal = controller.signal;
-  const cancelFetch = () => {
-    controller.abort();
-  };
-
   if (route.includes("api/")) {
-    /**
-     * We add this check here to provide a better error message if you accidentally add the api part
-     * As an error that happens later because of this can be very confusing!
-     */
-    throw Error(
+    throw new Error(
       "when using the useFetch hook, the route should not include the /api/ part"
     );
   }
@@ -37,52 +10,82 @@ const useFetch = (route, onReceived) => {
   const [error, setError] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
 
-  // Add any args given to the function to the fetch function
-  const performFetch = (options) => {
-    setError(null);
-    setIsLoading(true);
+  const controllerRef = useRef(null);
+  const onReceivedRef = useRef(onReceived);
+  const mountedRef = useRef(true);
 
-    const baseOptions = {
-      method: "GET",
-      headers: {
-        "content-type": "application/json",
-      },
+  useEffect(() => {
+    onReceivedRef.current = onReceived;
+  }, [onReceived]);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      controllerRef.current?.abort();
     };
+  }, []);
 
-    const fetchData = async () => {
-      // We add the /api subsection here to make it a single point of change if our configuration changes
+  const cancelFetch = useCallback(() => {
+    controllerRef.current?.abort();
+  }, []);
+
+  const performFetch = useCallback(
+    (options = {}) => {
+      controllerRef.current?.abort();
+      const controller = new AbortController();
+      controllerRef.current = controller;
+
+      setError(null);
+      setIsLoading(true);
+
       const url = `/api${route}`;
-      const res = await fetch(url, { ...baseOptions, ...options, signal });
+      const baseOptions = {
+        method: "GET",
+        headers: { "content-type": "application/json" },
+      };
 
-      if (!res.ok) {
-        setError(
-          `Fetch for ${url} returned an invalid status (${
-            res.status
-          }). Received: ${JSON.stringify(res)}`
-        );
-      }
+      (async () => {
+        try {
+          const res = await fetch(url, {
+            ...baseOptions,
+            ...options,
+            signal: controller.signal,
+          });
 
-      const jsonResult = await res.json();
+          const text = await res.text();
+          let jsonResult = null;
+          try {
+            jsonResult = text ? JSON.parse(text) : null;
+          } catch {
+            jsonResult = null;
+          }
 
-      if (jsonResult.success === true) {
-        onReceived(jsonResult);
-      } else {
-        setError(
-          jsonResult.msg ||
-            `The result from our API did not have an error message. Received: ${JSON.stringify(
-              jsonResult
-            )}`
-        );
-      }
+          if (!res.ok) {
+            throw new Error(
+              jsonResult?.msg || `Fetch for ${url} failed (${res.status})`
+            );
+          }
 
-      setIsLoading(false);
-    };
-
-    fetchData().catch((error) => {
-      setError(error);
-      setIsLoading(false);
-    });
-  };
+          if (jsonResult?.success === true) {
+            if (mountedRef.current) onReceivedRef.current?.(jsonResult);
+          } else {
+            throw new Error(
+              jsonResult?.msg || `Unexpected API response from ${url}`
+            );
+          }
+        } catch (err) {
+          if (err?.name === "AbortError") return;
+          if (mountedRef.current) setError(err);
+        } finally {
+          if (mountedRef.current && controllerRef.current === controller) {
+            setIsLoading(false);
+          }
+        }
+      })();
+    },
+    [route]
+  );
 
   return { isLoading, error, performFetch, cancelFetch };
 };
