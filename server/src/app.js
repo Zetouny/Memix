@@ -23,7 +23,7 @@ if (process.env.NODE_ENV === "production") {
   );
 
   // Redirect *file requests to client, but skip /api
-  app.get("/*file", (req, res, next) => {
+  app.get("*", (req, res, next) => {
     if (req.path.startsWith("/api")) return next(); // Let /api go to notFound
 
     res.sendFile(
