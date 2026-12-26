@@ -7,10 +7,6 @@ import generalRouter from "./general/general.router.js";
 import { errorHandler } from "./middlewares/errorHandler.middleware.js";
 import { notFound } from "./middlewares/notFound.middleware.js";
 import path from 'path';
-import { fileURLToPath } from 'url';
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const distPath = path.resolve(__dirname, '../../client/dist');
 
 // Create an express server
 const app = express();
@@ -27,9 +23,12 @@ if (process.env.NODE_ENV === "production") {
     express.static(new URL("../../client/dist", import.meta.url).pathname),
   );
 
-  // Redirect *file requests to client, but skip /api
-  app.get('*', (req, res) => {
-    res.sendFile(path.join(distPath, 'index.html'));
+  app.get("*", (req, res, next) => {
+    if (req.path.startsWith("/api")) return next();
+    
+    res.sendFile(
+      path.resolve(process.cwd(), "../../client/dist/index.html")
+    );
   });
 }
 
