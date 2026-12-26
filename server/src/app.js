@@ -6,6 +6,12 @@ import userProgressRouter from "./usersProgress/userProgress.router.js";
 import generalRouter from "./general/general.router.js";
 import { errorHandler } from "./middlewares/errorHandler.middleware.js";
 import { notFound } from "./middlewares/notFound.middleware.js";
+import path from "path";
+import { fileURLToPath } from "url";
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const clientDist = path.resolve(__dirname, "../../client/dist");
 
 // Create an express server
 const app = express();
@@ -18,19 +24,17 @@ app.use("/api/user-progress", userProgressRouter);
 app.use("/api/general", generalRouter);
 
 if (process.env.NODE_ENV === "production") {
-  app.use(
-    express.static(new URL("../../client/dist", import.meta.url).pathname),
-  );
+  app.use(express.static(clientDist));
 
-  // Redirect *file requests to client, but skip /api
-  app.get("/*file", (req, res, next) => {
-    if (req.path.startsWith("/api")) return next(); // Let /api go to notFound
-
-    res.sendFile(
-      new URL("../../client/dist/index.html", import.meta.url).pathname,
-    );
+  // SPA fallback for GET requests that are not API routes and don't accept only JSON
+  app.get(/^(?!\/api).*/, (req, res, next) => {
+    if (req.method !== "GET") return next();
+    res.sendFile(path.join(clientDist, "index.html"), (err) => {
+      if (err) next(err);
+    });
   });
 }
+
 
 app.use(notFound);
 app.use(errorHandler);
