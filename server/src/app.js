@@ -6,7 +6,6 @@ import userProgressRouter from "./usersProgress/userProgress.router.js";
 import generalRouter from "./general/general.router.js";
 import { errorHandler } from "./middlewares/errorHandler.middleware.js";
 import { notFound } from "./middlewares/notFound.middleware.js";
-import path from 'path';
 
 // Create an express server
 const app = express();
@@ -23,11 +22,12 @@ if (process.env.NODE_ENV === "production") {
     express.static(new URL("../../client/dist", import.meta.url).pathname),
   );
 
-  app.get("*", (req, res, next) => {
-    if (req.path.startsWith("/api")) return next();
-    
+  // Redirect *file requests to client, but skip /api
+  app.get("/*file", (req, res, next) => {
+    if (req.path.startsWith("/api")) return next(); // Let /api go to notFound
+
     res.sendFile(
-      path.resolve(process.cwd(), "../../client/dist/index.html")
+      new URL("../../client/dist/index.html", import.meta.url).pathname,
     );
   });
 }
