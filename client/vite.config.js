@@ -8,6 +8,7 @@ export default defineConfig(({ command, mode }) => {
   const env = loadEnv(mode, process.cwd(), "VITE_");
   const backendProxyTarget = env.VITE_BACKEND_URL ?? "http://localhost:3000";
   return {
+    base: "/",
     plugins: [react(), tailwindcss()],
     resolve: {
       alias: {
